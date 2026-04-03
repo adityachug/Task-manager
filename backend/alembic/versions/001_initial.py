@@ -20,12 +20,12 @@ depends_on: Union[str, Sequence[str], None] = None
 
 def upgrade() -> None:
     op.create_table('tasks',
-    sa.Column('id', sa.BLOB(), nullable=False),
+    sa.Column('id', sa.String(length=36), nullable=False),
     sa.Column('title', sa.String(length=255), nullable=False),
     sa.Column('description', sa.Text(), nullable=True),
     sa.Column('due_date', sa.Date(), nullable=False),
     sa.Column('status', sa.Enum('todo', 'in_progress', 'done', name='taskstatus'), nullable=False),
-    sa.Column('blocked_by_id', sa.BLOB(), nullable=True),
+    sa.Column('blocked_by_id', sa.String(length=36), nullable=True),
     sa.Column('created_at', sa.DateTime(), nullable=False),
     sa.Column('updated_at', sa.DateTime(), nullable=False),
     sa.ForeignKeyConstraint(['blocked_by_id'], ['tasks.id'], ),

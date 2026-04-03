@@ -6,8 +6,8 @@ A full-stack task management application built with Flutter (frontend) and FastA
 
 ```
 flodo-tasks/
-├── backend/          # FastAPI + SQLAlchemy + SQLite
-└── flutter_app/      # Flutter + Riverpod
+├── backend/          # FastAPI + SQLAlchemy + SQLite + Alembic
+└── flutter_app/      # Flutter + Riverpod + Dio
 ```
 
 ## Backend Setup
@@ -43,6 +43,13 @@ uvicorn main:app --reload --port 8000
 The API will be available at `http://localhost:8000`.
 API docs at `http://localhost:8000/docs`.
 
+### Running Tests
+
+```bash
+cd backend
+python -m pytest tests/ -v
+```
+
 ## Flutter Setup
 
 ### Prerequisites
@@ -65,21 +72,36 @@ flutter run
 
 ### Backend
 - **FastAPI** - Web framework
-- **SQLAlchemy** - ORM
+- **SQLAlchemy** - ORM with UUID string primary keys
 - **Alembic** - Database migrations
 - **SQLite** - Database
+- **Pydantic** - Request/response validation
 
 ### Frontend
-- **Riverpod** - State management
-- **Dio** - HTTP client
-- **Material Design** - UI components
+- **Riverpod** - State management (StateNotifier)
+- **Dio** - HTTP client with base URL configuration
+- **Material Design** - UI components with custom theme
 
 ## API Endpoints
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| GET | /tasks | List all tasks (supports ?search=&status=) |
-| POST | /tasks | Create a new task |
-| GET | /tasks/{id} | Get a single task |
-| PUT | /tasks/{id} | Update a task |
+| GET | /tasks | List all tasks (supports `?search=` and `?status=` filters) |
+| POST | /tasks | Create a new task (2s delay, validates blocked_by_id) |
+| GET | /tasks/{id} | Get a single task (includes nested `blocked_by` object) |
+| PUT | /tasks/{id} | Update a task (2s delay, validates blocked_by_id) |
 | DELETE | /tasks/{id} | Delete a task |
+| GET | /tasks/{id}/can_unblock | Check if blocking task is done |
+
+## Task Model
+
+| Field | Type | Description |
+|-------|------|-------------|
+| id | UUID | Primary key (auto-generated) |
+| title | String | Task title (required, max 255 chars) |
+| description | String | Task description (optional) |
+| due_date | Date | Due date (required) |
+| status | Enum | `todo`, `in_progress`, `done` |
+| blocked_by_id | UUID | Reference to blocking task (nullable) |
+| created_at | DateTime | Auto-generated on creation |
+| updated_at | DateTime | Auto-updated on modification |

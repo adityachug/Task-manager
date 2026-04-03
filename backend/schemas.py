@@ -6,6 +6,11 @@ import uuid
 from models import TaskStatus
 
 
+class BlockedByInfo(BaseModel):
+    id: uuid.UUID
+    title: str
+
+
 class TaskCreate(BaseModel):
     title: str = Field(..., min_length=1, max_length=255)
     description: str = Field(default="")
@@ -29,6 +34,7 @@ class TaskResponse(BaseModel):
     due_date: date
     status: TaskStatus
     blocked_by_id: Optional[uuid.UUID] = None
+    blocked_by: Optional[BlockedByInfo] = None
     created_at: datetime
     updated_at: datetime
 
