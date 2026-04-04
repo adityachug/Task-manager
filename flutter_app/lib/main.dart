@@ -18,7 +18,7 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Flodo Tasks',
-      theme: AppTheme.lightTheme,
+      theme: AppTheme.darkTheme,
       home: const TaskListScreen(),
     );
   }
