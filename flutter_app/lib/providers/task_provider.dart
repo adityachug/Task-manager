@@ -84,3 +84,25 @@ class TaskNotifier extends StateNotifier<AsyncValue<List<Task>>> {
 final taskProvider = StateNotifierProvider<TaskNotifier, AsyncValue<List<Task>>>((ref) {
   return TaskNotifier();
 });
+
+/// Provider that holds the current search query and status filter.
+final searchQueryProvider = StateProvider<String>((ref) => '');
+final statusFilterProvider = StateProvider<TaskStatus?>((ref) => null);
+
+/// Derived provider that filters tasks based on search query and status.
+/// This allows the UI to reactively filter tasks without re-fetching from the API.
+final filteredTasksProvider = Provider<List<Task>>((ref) {
+  final tasksAsync = ref.watch(taskProvider);
+  final searchQuery = ref.watch(searchQueryProvider);
+  final statusFilter = ref.watch(statusFilterProvider);
+
+  final tasks = tasksAsync.value ?? [];
+
+  return tasks.where((task) {
+    final matchesSearch = searchQuery.isEmpty ||
+        task.title.toLowerCase().contains(searchQuery.toLowerCase()) ||
+        task.description.toLowerCase().contains(searchQuery.toLowerCase());
+    final matchesStatus = statusFilter == null || task.status == statusFilter;
+    return matchesSearch && matchesStatus;
+  }).toList();
+});

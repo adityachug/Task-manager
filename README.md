@@ -64,23 +64,46 @@ cd flutter_app
 # Get dependencies
 flutter pub get
 
+# Update base URL if needed (lib/core/api_client.dart)
+# Default: http://localhost:8000
+
 # Run the app
 flutter run
 ```
 
-## Architecture
+## Track Selection
+
+- **Track**: A (Full-stack task management with Flutter + FastAPI)
+- **Stretch Goal**: Debounced Autocomplete Search
+
+## AI Usage Report
+
+> *Developer to fill in:*
+> - Which AI features were used (code completion, chat assistance, etc.)
+> - Approximate percentage of code written with AI assistance
+> - Any notable AI-generated implementations or refactors
+> - Challenges encountered when working with AI
+
+## Architecture Decisions
 
 ### Backend
-- **FastAPI** - Web framework
-- **SQLAlchemy** - ORM with UUID string primary keys
-- **Alembic** - Database migrations
-- **SQLite** - Database
-- **Pydantic** - Request/response validation
+- **FastAPI** chosen for its async support, automatic OpenAPI docs, and Pydantic validation
+- **SQLAlchemy** as ORM with custom `UUIDString` type decorator for UUID primary keys
+- **Alembic** for database migrations
+- **SQLite** for simplicity and zero-configuration setup
+- **`asyncio.sleep(2)`** added to POST/PUT endpoints to simulate network latency for realistic frontend loading states
 
 ### Frontend
-- **Riverpod** - State management (StateNotifier)
-- **Dio** - HTTP client with base URL configuration
-- **Material Design** - UI components with custom theme
+- **Riverpod** for state management - chosen over Provider for better testability, compile-time safety, and no BuildContext dependency
+- **Dio** for HTTP client - provides interceptors, better error handling, and cleaner API than raw http
+- **SharedPreferences** for draft persistence - lightweight solution for storing incomplete task forms locally
+- **Autocomplete with debouncing** - search suggestions appear immediately while API calls are debounced 300ms to reduce load
+
+### Data Flow
+- Tasks are fetched from API into `taskProvider`
+- Filter logic lives in derived `filteredTasksProvider` that reacts to search/status changes
+- Draft state stored in `draftProvider` with SharedPreferences persistence
+- Form screens use controlled TextEditingControllers with real-time draft saving
 
 ## API Endpoints
 

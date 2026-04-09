@@ -11,6 +11,8 @@ import '../providers/draft_provider.dart';
 import '../widgets/status_badge.dart';
 import 'task_form_screen.dart';
 
+const Color _matchHighlight = Color(0xFF6C63FF);
+
 class TaskListScreen extends ConsumerStatefulWidget {
   const TaskListScreen({super.key});
 
@@ -23,10 +25,14 @@ class _TaskListScreenState extends ConsumerState<TaskListScreen> {
   TaskStatus? _filterStatus;
   Timer? _debounceTimer;
   bool _hasShownError = false;
+  late TextEditingController _searchController;
+  late FocusNode _searchFocusNode;
 
   @override
   void initState() {
     super.initState();
+    _searchController = TextEditingController();
+    _searchFocusNode = FocusNode();
     WidgetsBinding.instance.addPostFrameCallback((_) => _refreshTasks());
   }
 
@@ -56,6 +62,7 @@ class _TaskListScreenState extends ConsumerState<TaskListScreen> {
     if (_debounceTimer?.isActive ?? false) _debounceTimer!.cancel();
     _debounceTimer = Timer(const Duration(milliseconds: 300), () {
       setState(() => _searchQuery = query);
+      ref.read(searchQueryProvider.notifier).state = query;
       _refreshTasks();
     });
   }
@@ -67,11 +74,49 @@ class _TaskListScreenState extends ConsumerState<TaskListScreen> {
     );
   }
 
+  List<Task> _getSuggestions(String query) {
+    if (query.isEmpty) return [];
+    final allTasks = ref.read(taskProvider).value ?? [];
+    final matches = allTasks
+        .where((task) => task.title.toLowerCase().contains(query.toLowerCase()))
+        .take(5)
+        .toList();
+    return matches;
+  }
+
   void _openCreateTask() {
     ref.read(draftProvider.notifier).reset();
     Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => const TaskFormScreen()),
+    );
+  }
+
+  Widget _buildSuggestion(Task task, String query) {
+    final title = task.title;
+    final lowerTitle = title.toLowerCase();
+    final lowerQuery = query.toLowerCase();
+    final startIndex = lowerTitle.indexOf(lowerQuery);
+
+    if (startIndex == -1) {
+      return Text(title, style: const TextStyle(color: AppColors.text));
+    }
+
+    return RichText(
+      text: TextSpan(
+        style: const TextStyle(color: AppColors.text),
+        children: [
+          TextSpan(text: title.substring(0, startIndex)),
+          TextSpan(
+            text: title.substring(startIndex, startIndex + query.length),
+            style: const TextStyle(
+              color: _matchHighlight,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          TextSpan(text: title.substring(startIndex + query.length)),
+        ],
+      ),
     );
   }
 
@@ -121,15 +166,7 @@ class _TaskListScreenState extends ConsumerState<TaskListScreen> {
   Widget build(BuildContext context) {
     final tasksState = ref.watch(taskProvider);
     final allTasks = tasksState.value ?? [];
-
-    // Filter tasks locally for search highlighting
-    final filteredTasks = allTasks.where((task) {
-      final matchesSearch = _searchQuery.isEmpty ||
-          task.title.toLowerCase().contains(_searchQuery.toLowerCase()) ||
-          task.description.toLowerCase().contains(_searchQuery.toLowerCase());
-      final matchesStatus = _filterStatus == null || task.status == _filterStatus;
-      return matchesSearch && matchesStatus;
-    }).toList();
+    final filteredTasks = ref.watch(filteredTasksProvider);
 
     // Build blocked map
     Map<String, Task?> blockerMap = {};
@@ -155,26 +192,73 @@ class _TaskListScreenState extends ConsumerState<TaskListScreen> {
       ),
       body: Column(
         children: [
-          // Search bar
+          // Search bar with autocomplete
           Padding(
             padding: const EdgeInsets.all(16),
-            child: TextField(
-              onChanged: _onSearchChanged,
-              decoration: InputDecoration(
-                hintText: 'Search tasks...',
-                prefixIcon: const Icon(Icons.search, color: AppColors.textSecondary),
-                suffixIcon: _searchQuery.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.clear, color: AppColors.textSecondary),
-                        onPressed: () {
-                          setState(() {
-                            _searchQuery = '';
-                          });
-                          _refreshTasks();
+            child: Autocomplete<Task>(
+              optionsBuilder: (textEditingValue) {
+                if (textEditingValue.text.isEmpty) return const Iterable<Task>.empty();
+                return _getSuggestions(textEditingValue.text);
+              },
+              displayStringForOption: (task) => task.title,
+              fieldViewBuilder: (context, controller, focusNode, onFieldSubmitted) {
+                return TextField(
+                  controller: controller,
+                  focusNode: focusNode,
+                  onChanged: _onSearchChanged,
+                  decoration: InputDecoration(
+                    hintText: 'Search tasks...',
+                    prefixIcon: const Icon(Icons.search, color: AppColors.textSecondary),
+                    suffixIcon: _searchQuery.isNotEmpty
+                        ? IconButton(
+                            icon: const Icon(Icons.clear, color: AppColors.textSecondary),
+                            onPressed: () {
+                              controller.clear();
+                              setState(() => _searchQuery = '');
+                              ref.read(searchQueryProvider.notifier).state = '';
+                              _refreshTasks();
+                            },
+                          )
+                        : null,
+                  ),
+                );
+              },
+              optionsViewOpenDirection: OptionsViewOpenDirection.down,
+              optionsViewBuilder: (context, onSelected, options) {
+                final query = _searchController.text;
+                return Align(
+                  alignment: Alignment.topLeft,
+                  child: Material(
+                    elevation: 8,
+                    borderRadius: BorderRadius.circular(12),
+                    color: AppColors.surface,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxHeight: 250),
+                      child: ListView.builder(
+                        padding: EdgeInsets.zero,
+                        shrinkWrap: true,
+                        itemCount: options.length,
+                        itemBuilder: (context, index) {
+                          final task = options.elementAt(index);
+                          return ListTile(
+                            title: _buildSuggestion(task, query),
+                            onTap: () {
+                              onSelected(task);
+                            },
+                          );
                         },
-                      )
-                    : null,
-              ),
+                      ),
+                    ),
+                  ),
+                );
+              },
+              onSelected: (task) {
+                setState(() {
+                  _searchQuery = task.title;
+                });
+                ref.read(searchQueryProvider.notifier).state = task.title;
+                _refreshTasks();
+              },
             ),
           ),
           // Status filter chips
@@ -189,6 +273,7 @@ class _TaskListScreenState extends ConsumerState<TaskListScreen> {
                   selected: _filterStatus == null,
                   onSelected: (selected) {
                     setState(() => _filterStatus = null);
+                    ref.read(statusFilterProvider.notifier).state = null;
                     _refreshTasks();
                   },
                   backgroundColor: AppColors.surface,
@@ -205,6 +290,7 @@ class _TaskListScreenState extends ConsumerState<TaskListScreen> {
                   selected: _filterStatus == TaskStatus.todo,
                   onSelected: (selected) {
                     setState(() => _filterStatus = TaskStatus.todo);
+                    ref.read(statusFilterProvider.notifier).state = TaskStatus.todo;
                     _refreshTasks();
                   },
                   backgroundColor: AppColors.surface,
@@ -221,6 +307,7 @@ class _TaskListScreenState extends ConsumerState<TaskListScreen> {
                   selected: _filterStatus == TaskStatus.in_progress,
                   onSelected: (selected) {
                     setState(() => _filterStatus = TaskStatus.in_progress);
+                    ref.read(statusFilterProvider.notifier).state = TaskStatus.in_progress;
                     _refreshTasks();
                   },
                   backgroundColor: AppColors.surface,
@@ -237,6 +324,7 @@ class _TaskListScreenState extends ConsumerState<TaskListScreen> {
                   selected: _filterStatus == TaskStatus.done,
                   onSelected: (selected) {
                     setState(() => _filterStatus = TaskStatus.done);
+                    ref.read(statusFilterProvider.notifier).state = TaskStatus.done;
                     _refreshTasks();
                   },
                   backgroundColor: AppColors.surface,
@@ -548,6 +636,8 @@ class _TaskListScreenState extends ConsumerState<TaskListScreen> {
   @override
   void dispose() {
     _debounceTimer?.cancel();
+    _searchController.dispose();
+    _searchFocusNode.dispose();
     super.dispose();
   }
 }

@@ -39,15 +39,17 @@ class _TaskFormScreenState extends ConsumerState<TaskFormScreen> {
     }
   }
 
-  void _loadTaskForEdit() {
-    final draftState = ref.read(draftProvider);
-    if (draftState.id == widget.taskId && draftState.title.isNotEmpty) {
-      _titleController.text = draftState.title;
-      _descriptionController.text = draftState.description;
-      _selectedStatus = draftState.status;
-      _selectedBlockedById = draftState.blockedById;
-      _selectedDueDate = draftState.dueDate;
-    }
+  Future<void> _loadTaskForEdit() async {
+    final tasks = ref.read(taskProvider).value ?? [];
+    final task = tasks.firstWhere((t) => t.id == widget.taskId, orElse: () => throw Exception('Task not found'));
+
+    setState(() {
+      _titleController.text = task.title;
+      _descriptionController.text = task.description;
+      _selectedStatus = task.status;
+      _selectedBlockedById = task.blockedById;
+      _selectedDueDate = task.dueDate;
+    });
   }
 
   Future<void> _loadDraft() async {
